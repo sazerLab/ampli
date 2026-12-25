@@ -1,0 +1,4 @@
+# El programa compilado se publica en Releases, no en el código.
+*.exe
+*.pdb
+*.log
