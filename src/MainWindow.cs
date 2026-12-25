@@ -37,7 +37,7 @@ namespace Ampli.UI
         private string error;
         private int errorUntil;
 
-        /// <summary>Si es falso, cerrar la ventana solo la esconde junto al reloj.</summary>
+        /// <summary>When false, closing the window only hides it next to the clock.</summary>
         public bool ReallyClose;
         public event Action HiddenToTray;
 
@@ -91,14 +91,14 @@ namespace Ampli.UI
             maxButton.Click += delegate { WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; };
             CheckBox power = Find<CheckBox>("Power");
             power.IsChecked = service.Powerful;
-            // Checked/Unchecked y no Click: así responde también a lectores de pantalla.
+            // Checked/Unchecked rather than Click, so it also works with screen readers.
             RoutedEventHandler powerChanged = delegate { service.Powerful = power.IsChecked == true; };
             power.Checked += powerChanged; power.Unchecked += powerChanged;
             autoStart.IsChecked = Settings.StartsWithWindows;
             RoutedEventHandler autoStartChanged = delegate { if (Settings.StartsWithWindows != (autoStart.IsChecked == true)) Settings.StartsWithWindows = autoStart.IsChecked == true; };
             autoStart.Checked += autoStartChanged; autoStart.Unchecked += autoStartChanged;
 
-            // La rueda sobre la mesa (fuera de un fader) la desplaza en horizontal.
+            // The wheel over the mixer (outside a fader) scrolls it horizontally.
             ScrollViewer scroll = Find<ScrollViewer>("StripScroll");
             scroll.PreviewMouseWheel += delegate(object o, MouseWheelEventArgs e)
             {
@@ -116,7 +116,7 @@ namespace Ampli.UI
                 bool max = WindowState == WindowState.Maximized;
                 root.Margin = max ? new Thickness(7) : new Thickness(0);
                 maxButton.Content = max ? "\uE923" : "\uE922";
-                AutomationProperties.SetName(maxButton, max ? "Restaurar" : "Maximizar");
+                AutomationProperties.SetName(maxButton, max ? "Restore" : "Maximize");
                 UpdateTimer();
             };
             Closing += delegate(object o, System.ComponentModel.CancelEventArgs e)
@@ -172,8 +172,8 @@ namespace Ampli.UI
             if (main == null)
             {
                 mainId = null;
-                SetText(mainName, "Sin salida de audio");
-                SetText(mainDetail, "Conecta unos altavoces o auriculares");
+                SetText(mainName, "No audio output");
+                SetText(mainDetail, "Connect some speakers or headphones");
                 SetText(status, showError ? error : "");
                 dial.SetPeak(0);
                 return;
@@ -189,7 +189,7 @@ namespace Ampli.UI
             SetGlyph(mainMute, main.Mute);
             string text = "";
             if (showError) text = error;
-            else if (dial.Level > 2.01f && !main.Mute) text = "Volumen muy alto: cuida tus oídos y altavoces";
+            else if (dial.Level > 2.01f && !main.Mute) text = "Very loud: mind your ears and speakers";
             SetText(status, text);
         }
 
@@ -262,12 +262,12 @@ namespace Ampli.UI
             Button b = new Button();
             b.Style = (Style)root.FindResource("Icon");
             b.Content = GlyphSound;
-            b.ToolTip = "Silenciar";
-            AutomationProperties.SetName(b, "Silenciar " + what);
+            b.ToolTip = "Mute";
+            AutomationProperties.SetName(b, "Mute " + what);
             return b;
         }
 
-        /// <summary>Un canal de la mesa: icono, nombre, valor, fader con medidor y silencio.</summary>
+        /// <summary>A mixer strip: icon, name, value, fader with meter, and mute.</summary>
         private sealed class Strip
         {
             public readonly Border View = new Border();
@@ -309,7 +309,7 @@ namespace Ampli.UI
                 fader.Margin = new Thickness(0, 6, 0, 10);
                 fader.MinHeight = 150;
                 fader.LevelChanged += delegate(float v) { value.Text = Theme.Percent(v); owner.service.SetAppLevel(key, v); };
-                AutomationProperties.SetName(fader, "Volumen de " + a.Name);
+                AutomationProperties.SetName(fader, "Volume of " + a.Name);
                 Add(g, fader, 4);
 
                 mute = owner.MuteButton(a.Name);
@@ -358,7 +358,7 @@ namespace Ampli.UI
                 if (value.Foreground != color) value.Foreground = color;
 
                 bool limiting = a.Boosting && a.Reduction < 0.89f && !a.Mute;
-                SetText(note, a.Mute ? "silenciado" : (a.Note != null ? "máx. 100 %" : (limiting ? "limitando" : (a.Active ? "" : "en pausa"))));
+                SetText(note, a.Mute ? "muted" : (a.Note != null ? "max. 100%" : (limiting ? "limiting" : (a.Active ? "" : "paused"))));
                 Brush noteColor = limiting ? Theme.AmberBrush : Theme.DimBrush;
                 if (note.Foreground != noteColor) note.Foreground = noteColor;
                 SetGlyph(mute, a.Mute);
@@ -368,7 +368,7 @@ namespace Ampli.UI
             }
         }
 
-        /// <summary>Una salida (altavoces, auriculares, monitor...) con su volumen y el botón para usarla.</summary>
+        /// <summary>An output (speakers, headphones, monitor...) with its volume and the button to use it.</summary>
         private sealed class OutputRow
         {
             public readonly Border View = new Border();
@@ -405,18 +405,18 @@ namespace Ampli.UI
 
                 use = new Button();
                 use.Style = (Style)owner.root.FindResource("Pill");
-                use.Content = "Usar";
+                use.Content = "Use";
                 use.FontSize = 12;
                 use.Padding = new Thickness(12, 4, 12, 5);
                 use.VerticalAlignment = VerticalAlignment.Center;
                 use.Margin = new Thickness(8, 0, 0, 0);
                 use.Background = Theme.Ink3Brush;
-                use.ToolTip = "Enviar el sonido de Windows por aquí";
+                use.ToolTip = "Send Windows sound here";
                 use.Click += delegate { owner.service.SetDefaultDevice(id); };
                 Grid.SetColumn(use, 2);
                 g.Children.Add(use);
                 inUse = Label(12, Theme.MintBrush);
-                inUse.Text = "En uso";
+                inUse.Text = "In use";
                 inUse.VerticalAlignment = VerticalAlignment.Center;
                 inUse.Margin = new Thickness(8, 0, 4, 0);
                 Grid.SetColumn(inUse, 2);
@@ -424,7 +424,7 @@ namespace Ampli.UI
 
                 DockPanel line = new DockPanel();
                 line.Margin = new Thickness(-6, 6, 0, 0);
-                mute = owner.MuteButton("salida");
+                mute = owner.MuteButton("output");
                 mute.Width = 30; mute.Height = 26; mute.FontSize = 13;
                 mute.Background = Brushes.Transparent;
                 mute.Click += delegate { owner.service.SetDeviceMute(id, !muted); };
@@ -462,7 +462,7 @@ namespace Ampli.UI
                 View.Background = d.IsDefault ? Theme.Ink2Brush : Brushes.Transparent;
                 use.Visibility = d.IsDefault ? Visibility.Collapsed : Visibility.Visible;
                 inUse.Visibility = d.IsDefault ? Visibility.Visible : Visibility.Collapsed;
-                string label = "Volumen de " + d.Name + " " + d.Detail;
+                string label = "Volume of " + d.Name + " " + d.Detail;
                 if (AutomationProperties.GetName(slider) != label) AutomationProperties.SetName(slider, label);
             }
         }

@@ -3,23 +3,23 @@ using System;
 namespace Ampli.Audio
 {
     /// <summary>
-    /// Ganancia + limitador con anticipación. Mira unos milisegundos por delante y baja el volumen justo
-    /// antes de cada pico, de modo que la señal nunca supera el techo y no se recorta (no "peta").
+    /// Gain + look-ahead limiter. It looks a few milliseconds ahead and lowers the volume just
+    /// before each peak, so the signal never goes over the ceiling and never clips.
     ///
-    /// Modo Potente (opcional): antes del limitador comprime el sonido y le da un empujón extra, para subir
-    /// también las partes suaves, y redondea los picos en vez de bajar todo el volumen por ellos.
-    /// Apagado, el audio sigue exactamente el camino de siempre.
+    /// Loud mode (optional): before the limiter it compresses the sound and adds extra drive, to bring up
+    /// the quiet parts too, and it rounds off peaks instead of turning everything down because of them.
+    /// When it is off, the audio follows exactly the plain path.
     /// </summary>
     internal sealed unsafe class Limiter
     {
         public const float Ceiling = 0.97f;
 
-        // --- Ajustes del modo Potente ---
-        private const float Threshold = -4f;        // dB a partir de los que comprime
+        // --- Loud mode settings ---
+        private const float Threshold = -4f;        // level in dB where compression starts
         private const float Slope = 0.75f;          // 4:1
-        private const float KneeWidth = 8f;         // dB de transición suave
-        private const float ClipRatio = 1.25f;      // cuánto pico (2 dB) absorbe el redondeo
-        private const int ControlStep = 16;         // cada cuántas muestras se recalcula la compresión
+        private const float KneeWidth = 8f;         // width of the soft knee in dB
+        private const float ClipRatio = 1.25f;      // how much peak (2 dB) the soft clipper absorbs
+        private const int ControlStep = 16;         // samples between compression updates
 
         private readonly int channels;
         private readonly int look;
@@ -27,7 +27,7 @@ namespace Ampli.Audio
         private readonly int delayFrames;
         private int delayPos;
 
-        // Mínimo deslizante (cola monótona) sobre "look" muestras.
+        // Sliding minimum (monotonic queue) over "look" samples.
         private readonly float[] minValue;
         private readonly long[] minIndex;
         private int minHead, minCount;
@@ -42,24 +42,24 @@ namespace Ampli.Audio
         private readonly float gainCoef;
         private float gain;
 
-        private float power;                        // 0 = apagado, 1 = Potente (con transición suave)
-        private float drive = 1f;                   // empujón extra
-        private float level;                        // energía media que ve el compresor
+        private float power;                        // 0 = off, 1 = loud (with a smooth transition)
+        private float drive = 1f;                   // extra drive
+        private float level;                        // average energy seen by the compressor
         private float compressor = 1f, compressorTarget = 1f;
         private int controlCount;
-        private readonly float[] rumble;            // graves profundos, para que no manden ellos solos
+        private readonly float[] rumble;            // deep bass, so it doesn't take over the compressor
         private readonly float powerCoef, levelCoef, attackCoef, recoverCoef, rumbleCoef, fastReleaseCoef;
 
-        /// <summary>Ganancia hacia la que se desliza el volumen, sin saltos.</summary>
+        /// <summary>Gain the volume glides towards, without jumps.</summary>
         public float TargetGain;
 
-        /// <summary>Activa el modo Potente. El cambio se funde en unas décimas, sin chasquido.</summary>
+        /// <summary>Turns loud mode on. The change fades in over a few tenths of a second, without clicks.</summary>
         public bool Powerful;
 
-        /// <summary>Empujón extra del modo Potente (ver <see cref="ExtraDrive"/>).</summary>
+        /// <summary>Extra drive of loud mode (see <see cref="ExtraDrive"/>).</summary>
         public float TargetDrive = 1f;
 
-        /// <summary>Pico de salida y reducción máxima del último bloque.</summary>
+        /// <summary>Output peak and largest reduction of the last block.</summary>
         public float BlockPeak;
         public float BlockReduction = 1f;
 
@@ -88,8 +88,8 @@ namespace Ampli.Audio
         private static float Coef(double seconds, int rate) { return 1f - (float)Math.Exp(-1.0 / (seconds * rate)); }
 
         /// <summary>
-        /// Empujón según lo amplificado: la mitad de los dB pedidos, hasta +6. Así, cerca del 100 % no hay
-        /// salto y al 500 % aporta el máximo.
+        /// Drive based on the boost: half the requested dB, up to +6. That way there is no jump near 100%
+        /// and it adds the most at 500%.
         /// </summary>
         public static float ExtraDrive(float boost)
         {
@@ -163,7 +163,7 @@ namespace Ampli.Audio
                     if (body > loudest) loudest = body;
                 }
 
-                // Compresor: escucha la energía media (igual para todos los canales, para no mover el estéreo).
+                // Compressor: follows the average energy (the same for every channel, so the stereo image stays put).
                 level += (loudest - level) * levelCoef;
                 if (--controlCount <= 0) { controlCount = ControlStep; compressorTarget = Compression(level, Math.Min(1f, drive - 1f)); }
                 compressor += (compressorTarget - compressor) * (compressorTarget < compressor ? attackCoef : recoverCoef);
@@ -178,7 +178,7 @@ namespace Ampli.Audio
                     if (v > peak) peak = v;
                 }
 
-                // El limitador deja pasar un poco más de pico; ese exceso lo redondea SoftClip al final.
+                // The limiter lets slightly higher peaks through; SoftClip rounds off that excess at the end.
                 float ratio = 1f + (ClipRatio - 1f) * power;
                 float limit = Ceiling * ratio;
                 float g = Reduction(peak > limit ? limit / peak : 1f, releaseCoef + (fastReleaseCoef - releaseCoef) * power);
@@ -198,7 +198,7 @@ namespace Ampli.Audio
 
             if (!Powerful && power < 1e-4f)
             {
-                // Apagado del todo: se vuelve al camino normal, sin rastro del modo.
+                // Fully off: back to the plain path, with no trace of the mode.
                 power = 0f; level = 0f; compressor = 1f; compressorTarget = 1f;
                 Array.Clear(rumble, 0, rumble.Length);
             }
@@ -206,7 +206,7 @@ namespace Ampli.Audio
             BlockReduction = blockMin;
         }
 
-        /// <summary>Reducción que toca aplicar ahora para que ningún pico cercano pase del techo.</summary>
+        /// <summary>Reduction to apply now so that no nearby peak goes over the ceiling.</summary>
         private float Reduction(float wanted, float release)
         {
             int cap = minValue.Length;
@@ -238,8 +238,8 @@ namespace Ampli.Audio
         }
 
         /// <summary>
-        /// Recta hasta cerca del techo y curva suave a partir de ahí: "ratio" veces el techo sale justo en el techo.
-        /// Con ratio 1 no toca nada.
+        /// Straight line up to near the ceiling and a smooth curve from there: "ratio" times the ceiling comes out exactly at the ceiling.
+        /// With ratio 1 it changes nothing.
         /// </summary>
         private static float SoftClip(float v, float ratio)
         {

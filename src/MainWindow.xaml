@@ -153,9 +153,9 @@
   <DockPanel Grid.Row="0" LastChildFill="False">
     <Image x:Name="Logo" Width="20" Height="20" Margin="18,0,10,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
     <TextBlock Text="Ampli" FontFamily="Bahnschrift, Segoe UI" FontSize="16" VerticalAlignment="Center"/>
-    <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE8BB;" ToolTip="Cerrar (sigue funcionando junto al reloj)" AutomationProperties.Name="Cerrar"/>
-    <Button x:Name="MaxButton" DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE922;" AutomationProperties.Name="Maximizar"/>
-    <Button x:Name="MinButton" DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE921;" AutomationProperties.Name="Minimizar"/>
+    <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE8BB;" ToolTip="Close (keeps running next to the clock)" AutomationProperties.Name="Close"/>
+    <Button x:Name="MaxButton" DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE922;" AutomationProperties.Name="Maximize"/>
+    <Button x:Name="MinButton" DockPanel.Dock="Right" Style="{StaticResource Caption}" Content="&#xE921;" AutomationProperties.Name="Minimize"/>
   </DockPanel>
 
   <Grid Grid.Row="1" Margin="16,4,16,16">
@@ -181,24 +181,24 @@
           <TextBlock x:Name="MainName" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
           <TextBlock x:Name="MainDetail" FontSize="12" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
-        <a:Dial x:Name="MainDial" Grid.Row="1" AutomationProperties.Name="Volumen principal" AutomationProperties.AutomationId="MainDial"/>
-        <Button x:Name="MainMute" Grid.Row="1" Style="{StaticResource Icon}" Width="44" Height="34" Content="&#xE767;" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,8" ToolTip="Silenciar la salida" AutomationProperties.Name="Silenciar la salida principal"/>
+        <a:Dial x:Name="MainDial" Grid.Row="1" AutomationProperties.Name="Main volume" AutomationProperties.AutomationId="MainDial"/>
+        <Button x:Name="MainMute" Grid.Row="1" Style="{StaticResource Icon}" Width="44" Height="34" Content="&#xE767;" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,8" ToolTip="Mute this output" AutomationProperties.Name="Mute the main output"/>
         <UniformGrid Grid.Row="2" Rows="1" Margin="-3,2,-3,0">
-          <Button x:Name="Preset100" Style="{StaticResource Pill}" Margin="3,0" Padding="4,7" FontFamily="Bahnschrift, Segoe UI" Content="100 %"/>
-          <Button x:Name="Preset200" Style="{StaticResource Pill}" Margin="3,0" Padding="4,7" FontFamily="Bahnschrift, Segoe UI" Content="200 %"/>
-          <Button x:Name="Preset300" Style="{StaticResource Pill}" Margin="3,0" Padding="4,7" FontFamily="Bahnschrift, Segoe UI" Content="300 %"/>
-          <Button x:Name="Preset500" Style="{StaticResource Pill}" Margin="3,0" Padding="4,7" FontFamily="Bahnschrift, Segoe UI" Content="500 %"/>
+          <Button x:Name="Preset100" Style="{StaticResource Pill}" Margin="3,0" Padding="4,7" FontFamily="Bahnschrift, Segoe UI" Content="100%"/>
+          <Button x:Name="Preset200" Style="{StaticResource Pill}" Margin="3,0" Padding="4,7" FontFamily="Bahnschrift, Segoe UI" Content="200%"/>
+          <Button x:Name="Preset300" Style="{StaticResource Pill}" Margin="3,0" Padding="4,7" FontFamily="Bahnschrift, Segoe UI" Content="300%"/>
+          <Button x:Name="Preset500" Style="{StaticResource Pill}" Margin="3,0" Padding="4,7" FontFamily="Bahnschrift, Segoe UI" Content="500%"/>
         </UniformGrid>
-        <DockPanel Grid.Row="3" Margin="0,14,0,0" ToolTip="Comprime el sonido para que lo amplificado suene más fuerte, también las partes suaves. A cambio suena más plano y con algo de distorsión. No cambia lo que esté al 100 % o menos.">
-          <CheckBox x:Name="Power" Content="Modo Potente" AutomationProperties.Name="Modo Potente"/>
-          <TextBlock Text="Más fuerte, menos limpio" FontSize="12" Foreground="{StaticResource Dim}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+        <DockPanel Grid.Row="3" Margin="0,14,0,0" ToolTip="Compresses the sound so that boosted audio is louder, quiet parts included. In return it sounds flatter and slightly distorted. Anything at 100% or below is not changed.">
+          <CheckBox x:Name="Power" Content="Loud mode" AutomationProperties.Name="Loud mode"/>
+          <TextBlock Text="Louder, less clean" FontSize="12" Foreground="{StaticResource Dim}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
         </DockPanel>
         <TextBlock x:Name="Status" Grid.Row="4" Height="18" Margin="0,8,0,0" FontSize="12" HorizontalAlignment="Center" Foreground="#FFC247" TextTrimming="CharacterEllipsis"/>
-        <TextBlock Grid.Row="5" Text="Salidas" FontSize="15" FontWeight="SemiBold" Margin="0,6,0,8"/>
+        <TextBlock Grid.Row="5" Text="Outputs" FontSize="15" FontWeight="SemiBold" Margin="0,6,0,8"/>
         <ScrollViewer Grid.Row="6" VerticalScrollBarVisibility="Auto" Margin="0,0,-10,0" Focusable="False">
           <StackPanel x:Name="Outputs" Margin="0,0,10,0"/>
         </ScrollViewer>
-        <CheckBox x:Name="AutoStart" Grid.Row="7" Margin="0,12,0,0" Content="Abrir al iniciar Windows"/>
+        <CheckBox x:Name="AutoStart" Grid.Row="7" Margin="0,12,0,0" Content="Open when Windows starts"/>
       </Grid>
     </Border>
 
@@ -209,18 +209,18 @@
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,14">
-          <Button x:Name="ResetButton" DockPanel.Dock="Right" Style="{StaticResource Pill}" VerticalAlignment="Center" Margin="16,0,0,0" Content="Quitar amplificación" ToolTip="Vuelve al 100 % todo lo que esté por encima"/>
+          <Button x:Name="ResetButton" DockPanel.Dock="Right" Style="{StaticResource Pill}" VerticalAlignment="Center" Margin="16,0,0,0" Content="Remove boost" ToolTip="Puts everything above 100% back to 100%"/>
           <StackPanel>
-            <TextBlock Text="Programas" FontSize="16" FontWeight="SemiBold"/>
-            <TextBlock Text="Cada programa tiene su propio volumen, de 0 a 500 %" FontSize="12" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="Apps" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="Each app has its own volume, from 0 to 500%" FontSize="12" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
         </DockPanel>
         <ScrollViewer x:Name="StripScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
           <StackPanel x:Name="Strips" Orientation="Horizontal" Margin="0,0,0,8"/>
         </ScrollViewer>
         <StackPanel x:Name="Empty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
-          <TextBlock Text="Ningún programa está usando el sonido" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-          <TextBlock Text="Pon música o un vídeo y aparecerá aquí con su control." Foreground="{StaticResource Dim}" Margin="0,6,0,0" HorizontalAlignment="Center"/>
+          <TextBlock Text="No app is playing sound" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+          <TextBlock Text="Play some music or a video and it will show up here with its own control." Foreground="{StaticResource Dim}" Margin="0,6,0,0" HorizontalAlignment="Center"/>
         </StackPanel>
       </Grid>
     </Border>

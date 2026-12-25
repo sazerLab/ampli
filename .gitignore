@@ -1,4 +1,4 @@
-# El programa compilado se publica en Releases, no en el código.
+# The compiled program is published under Releases, not in the source tree.
 *.exe
 *.pdb
 *.log

@@ -9,7 +9,7 @@ using System.Windows.Media;
 
 namespace Ampli.UI
 {
-    /// <summary>Base común del dial y los deslizadores: valor, teclado, rueda, imán en el 100 % y accesibilidad.</summary>
+    /// <summary>Shared base of the dial and the sliders: value, keyboard, wheel, snap at 100% and accessibility.</summary>
     public abstract class LevelControl : FrameworkElement
     {
         private float level = 1f, max = 5f, peak, shownPeak;
@@ -43,7 +43,7 @@ namespace Ampli.UI
         protected bool ShowFocus { get { return keyboardFocus; } }
         protected Brush ActiveBrush(float at) { return muted ? Theme.Ink3Brush : Theme.LevelBrush(at); }
 
-        /// <summary>Valor que llega del sistema; se ignora mientras el usuario está moviendo el control.</summary>
+        /// <summary>Value coming from the system; ignored while the user is moving the control.</summary>
         public void Sync(float value)
         {
             if (IsMouseCaptured || Environment.TickCount - lastEdit < 400) return;
@@ -52,7 +52,7 @@ namespace Ampli.UI
             InvalidateVisual();
         }
 
-        /// <summary>Medidor con subida inmediata y caída suave.</summary>
+        /// <summary>Meter with instant attack and smooth decay.</summary>
         public void SetPeak(float value)
         {
             float m = Theme.Meter(value);
@@ -79,7 +79,7 @@ namespace Ampli.UI
 
         private void Nudge(float step)
         {
-            // Los pasos caen en múltiplos redondos y se detienen en el 100 %.
+            // Steps land on round multiples and stop at 100%.
             float next = level + step;
             if ((level < 0.999f && next > 1f) || (level > 1.001f && next < 1f)) next = 1f;
             Edit(next, false);
@@ -87,7 +87,7 @@ namespace Ampli.UI
 
         protected override void OnMouseWheel(MouseWheelEventArgs e)
         {
-            if (Keyboard.Modifiers == ModifierKeys.Shift) return;   // Mayús + rueda desplaza la mesa
+            if (Keyboard.Modifiers == ModifierKeys.Shift) return;   // Shift + wheel scrolls the mixer
             Nudge((e.Delta > 0 ? 1 : -1) * (level > 1f || (level == 1f && e.Delta > 0) ? 0.1f : 0.05f));
             e.Handled = true;
         }
@@ -150,7 +150,7 @@ namespace Ampli.UI
         }
     }
 
-    /// <summary>Dial principal: arco de color según potencia, corona de LEDs con el nivel real y mando central.</summary>
+    /// <summary>Main dial: arc colored by level, LED ring showing the real signal, and center knob.</summary>
     public sealed class Dial : LevelControl
     {
         private const double StartAngle = 135, Sweep = 270;
@@ -224,7 +224,7 @@ namespace Ampli.UI
             int lit = (int)Math.Round(pos * ArcSegments);
             for (int i = 0; i < ArcSegments; i++) dc.DrawGeometry(null, i < lit && !Muted ? valuePens[i] : trackPens[i], segments[i]);
 
-            // Escala
+            // Scale
             foreach (int mark in new int[] { 0, 50, 100, 200, 300, 400, 500 })
             {
                 float p = Theme.ToPosition(mark / 100f, Max);
@@ -235,7 +235,7 @@ namespace Ampli.UI
                 dc.DrawText(t, new Point(q.X - t.Width / 2, q.Y - t.Height / 2));
             }
 
-            // Corona de LEDs con lo que suena de verdad
+            // LED ring with what is actually playing
             double ledR = radius - 17;
             int on2 = Muted ? 0 : (int)Math.Round(ShownPeak * Leds);
             for (int i = 0; i < Leds; i++)
@@ -246,7 +246,7 @@ namespace Ampli.UI
                 dc.DrawEllipse(b, null, On(cx, cy, ledR, a), 2.3, 2.3);
             }
 
-            // Mando
+            // Knob
             double knob = radius - 32;
             LinearGradientBrush face = new LinearGradientBrush(Color.FromRgb(0x30, 0x36, 0x4A), Color.FromRgb(0x1F, 0x23, 0x30), 90);
             face.Freeze();
@@ -259,7 +259,7 @@ namespace Ampli.UI
             needle.Freeze();
             dc.DrawLine(needle, On(cx, cy, knob - 9, va), On(cx, cy, knob - 21, va));
 
-            // Lectura
+            // Readout
             Brush main = Muted ? Theme.DimBrush : Theme.TextBrush;
             FormattedText number = Theme.Text(this, Math.Round(Level * 100).ToString(), Theme.DigitFace, 50, main);
             FormattedText unit = Theme.Text(this, "%", Theme.DigitFace, 20, Theme.DimBrush);
@@ -268,7 +268,7 @@ namespace Ampli.UI
             dc.DrawText(unit, new Point(x + number.Width + 4, y + number.Baseline - unit.Baseline));
 
             bool limiting = reduction < 0.89f && !Muted;
-            string sub = Muted ? "silenciado" : (limiting ? "limitador " + Theme.Decibels(reduction) : Theme.Decibels(Level));
+            string sub = Muted ? "muted" : (limiting ? "limiter " + Theme.Decibels(reduction) : Theme.Decibels(Level));
             FormattedText info = Theme.Text(this, sub, Theme.DigitFace, 13, limiting ? Theme.AmberBrush : Theme.DimBrush);
             dc.DrawText(info, new Point(cx - info.Width / 2, y + number.Height - 2));
         }
@@ -291,7 +291,7 @@ namespace Ampli.UI
                 while (a < 0) a += 360;
                 if (a > Sweep) a = a > Sweep + 45 ? 0 : Sweep;
                 pos = (float)(a / Sweep);
-                // Cruzar el hueco de abajo no debe saltar de 0 a 500 de golpe.
+                // Crossing the gap at the bottom must not jump straight from 0 to 500.
                 if (IsMouseCaptured && Math.Abs(pos - Theme.ToPosition(Level, Max)) > 0.6f) return;
             }
             else pos = startPos + (float)((startY - p.Y) / 280);
@@ -299,7 +299,7 @@ namespace Ampli.UI
         }
     }
 
-    /// <summary>Deslizador vertical (canal de la mesa) u horizontal (salidas), con medidor de nivel incorporado.</summary>
+    /// <summary>Vertical (mixer strip) or horizontal (outputs) slider with a built-in level meter.</summary>
     public sealed class LevelSlider : LevelControl
     {
         private double grab;
@@ -323,7 +323,7 @@ namespace Ampli.UI
         {
             double top = Along(1f), bottom = Along(0f), track = w / 2;
 
-            // Escala
+            // Scale
             int[] marks = Max > 1f ? new int[] { 0, 50, 100, 200, 300, 400, 500 } : new int[] { 0, 25, 50, 75, 100 };
             foreach (int m in marks)
             {
@@ -334,7 +334,7 @@ namespace Ampli.UI
                 dc.DrawRectangle(hundred ? Theme.DimBrush : Theme.Ink3Brush, null, new Rect(track - 18, y - 0.5, hundred ? 36 : 12, 1));
             }
 
-            // Carril con el color de cada zona
+            // Track with the color of each zone
             dc.DrawRoundedRectangle(Theme.Ink2Brush, null, new Rect(track - 3, top, 6, bottom - top), 3, 3);
             double at = Along(Theme.ToPosition(Level, Max));
             if (!Muted)
@@ -345,7 +345,7 @@ namespace Ampli.UI
                     dc.DrawRectangle(Theme.LevelBrush(Theme.ToLevel(p, Max)), null, new Rect(track - 3, y - h, 6, h));
                 }
 
-            // Medidor
+            // Meter
             double mx = track + 25;
             int n = (int)((bottom - top) / 5);
             int lit = Muted ? 0 : (int)Math.Round(ShownPeak * n);
@@ -356,7 +356,7 @@ namespace Ampli.UI
                 dc.DrawRectangle(b, null, new Rect(mx, bottom - i * 5 - 3, 6, 3));
             }
 
-            // Mando de fader
+            // Fader knob
             Rect thumb = new Rect(track - 17, at - 10, 34, 20);
             LinearGradientBrush face = new LinearGradientBrush(Color.FromRgb(0x59, 0x61, 0x7D), Color.FromRgb(0x3A, 0x41, 0x58), 90);
             face.Freeze();

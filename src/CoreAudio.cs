@@ -1,4 +1,4 @@
-// Declaraciones COM de Windows Core Audio (WASAPI, sesiones, endpoints y captura por proceso).
+// COM declarations for Windows Core Audio (WASAPI, sessions, endpoints and per-process capture).
 using System;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -103,7 +103,7 @@ namespace Ampli.Interop
         [PreserveSig] int GetSession(int index, out IAudioSessionControl2 session);
     }
 
-    // GetSession y OnSessionCreated entregan IAudioSessionControl; el marshaller hace el QueryInterface a la v2.
+    // GetSession and OnSessionCreated return IAudioSessionControl; the marshaller does the QueryInterface to v2.
     [ComImport, Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface IAudioSessionControl2
     {
@@ -230,7 +230,7 @@ namespace Ampli.Interop
         [PreserveSig] int SetSampleRate(float rate);
     }
 
-    // Interfaz interna (no documentada) que usa el propio panel de sonido para cambiar la salida predeterminada.
+    // Internal (undocumented) interface that the Windows sound panel itself uses to change the default output.
     [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface IPolicyConfig
     {
@@ -341,7 +341,7 @@ namespace Ampli.Interop
             return v;
         }
 
-        /// <summary>WAVEFORMATEXTENSIBLE en coma flotante de 32 bits. Se libera con FreeCoTaskMem.</summary>
+        /// <summary>32-bit floating point WAVEFORMATEXTENSIBLE. Free it with FreeCoTaskMem.</summary>
         public static IntPtr FloatFormat(int rate, int channels, int channelMask)
         {
             IntPtr p = Marshal.AllocCoTaskMem(40);
@@ -366,7 +366,7 @@ namespace Ampli.Interop
             public int ActivateCompleted(IActivateAudioInterfaceAsyncOperation operation) { Done.Set(); return 0; }
         }
 
-        /// <summary>Cliente que captura solo el audio que emite un proceso y sus hijos (Windows 10 2004 o posterior).</summary>
+        /// <summary>Client that captures only the audio played by a process and its children (Windows 10 2004 or later).</summary>
         public static IAudioClient ActivateProcessLoopback(int pid)
         {
             IntPtr blob = Marshal.AllocCoTaskMem(12);
@@ -385,10 +385,10 @@ namespace Ampli.Interop
                 Guid iid = typeof(IAudioClient).GUID;
                 IActivateAudioInterfaceAsyncOperation op;
                 Check(ActivateAudioInterfaceAsync("VAD\\Process_Loopback", ref iid, pv, handler, out op), "ActivateAudioInterfaceAsync");
-                if (!handler.Done.WaitOne(3000)) throw new TimeoutException("La captura por proceso no respondió");
+                if (!handler.Done.WaitOne(3000)) throw new TimeoutException("Per-process capture did not respond");
                 int hr; object o;
                 Check(op.GetActivateResult(out hr, out o), "GetActivateResult");
-                Check(hr, "Captura por proceso");
+                Check(hr, "Per-process capture");
                 Release(op);
                 GC.KeepAlive(handler);
                 return (IAudioClient)o;

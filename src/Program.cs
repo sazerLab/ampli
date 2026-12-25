@@ -12,15 +12,16 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("Ampli")]
 [assembly: AssemblyProduct("Ampli")]
-[assembly: AssemblyDescription("Amplificador y mezclador de volumen para Windows")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyDescription("Volume booster and mixer for Windows")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace Ampli
 {
     internal static class Program
     {
+        // Same names as version 1.0, so that the two versions can never run at once and fight over the volume.
         public const string MutexName = "Local\\Ampli.Instancia";
         private const string ShowName = "Local\\Ampli.Mostrar";
         private const string QuitName = "Local\\Ampli.Salir";
@@ -28,7 +29,7 @@ namespace Ampli
         [STAThread]
         private static int Main(string[] args)
         {
-            if (args.Length == 2 && args[0] == "--vigilante")
+            if (args.Length == 2 && args[0] == "--guardian")
             {
                 int pid;
                 if (!int.TryParse(args[1], out pid)) return 1;
@@ -46,12 +47,12 @@ namespace Ampli
             {
                 if (!created)
                 {
-                    // Ya está abierto: se le pide que se muestre (o que se cierre) y listo.
-                    if (Array.IndexOf(args, "--salir") >= 0) quit.Set(); else show.Set();
+                    // Already running: just ask it to show itself (or to quit).
+                    if (Array.IndexOf(args, "--quit") >= 0) quit.Set(); else show.Set();
                     return 0;
                 }
-                if (Array.IndexOf(args, "--salir") >= 0) return 0;
-                Run(show, quit, Array.IndexOf(args, "--bandeja") >= 0);
+                if (Array.IndexOf(args, "--quit") >= 0) return 0;
+                Run(show, quit, Array.IndexOf(args, "--tray") >= 0);
             }
             return 0;
         }
@@ -61,7 +62,7 @@ namespace Ampli
             GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
             if (Environment.OSVersion.Version.Build < 19041)
             {
-                MessageBox.Show("Ampli necesita Windows 10 versión 2004 o posterior, o Windows 11.", "Ampli", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Ampli needs Windows 10 version 2004 or later, or Windows 11.", "Ampli", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -84,10 +85,10 @@ namespace Ampli
                 tray.Icon = new Icon(s, Forms.SystemInformation.SmallIconSize);
             tray.Text = "Ampli";
             Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
-            menu.Items.Add("Abrir Ampli", null, delegate { open(); });
-            menu.Items.Add("Quitar amplificación", null, delegate { service.ResetBoosts(); });
+            menu.Items.Add("Open Ampli", null, delegate { open(); });
+            menu.Items.Add("Remove boost", null, delegate { service.ResetBoosts(); });
             menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("Salir", null, delegate { exit(); });
+            menu.Items.Add("Quit", null, delegate { exit(); });
             tray.ContextMenuStrip = menu;
             tray.MouseClick += delegate(object o, Forms.MouseEventArgs e) { if (e.Button == Forms.MouseButtons.Left) open(); };
             tray.Visible = true;
@@ -96,10 +97,10 @@ namespace Ampli
             {
                 if (settings.TrayNoticeShown) return;
                 settings.TrayNoticeShown = true;
-                tray.ShowBalloonTip(6000, "Ampli sigue funcionando", "Está junto al reloj para seguir amplificando. Para cerrarlo del todo: clic derecho en su icono > Salir.", Forms.ToolTipIcon.None);
+                tray.ShowBalloonTip(6000, "Ampli is still running", "It stays next to the clock so it can keep boosting. To close it completely, right-click its icon > Quit.", Forms.ToolTipIcon.None);
             };
 
-            // Pase lo que pase, los programas recuperan su volumen al salir.
+            // Whatever happens, apps get their volume back on exit.
             AppDomain.CurrentDomain.UnhandledException += delegate { service.Stop(); };
             app.SessionEnding += delegate { service.Stop(); };
 

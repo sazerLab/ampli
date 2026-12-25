@@ -9,7 +9,7 @@ using System.Windows.Media.Imaging;
 
 namespace Ampli.UI
 {
-    /// <summary>Paleta, tipografía y conversiones entre volumen, posición, color y texto.</summary>
+    /// <summary>Palette, typography and conversions between volume, position, color and text.</summary>
     public static class Theme
     {
         public static readonly Color Ink0 = Rgb(0x12141C);
@@ -38,7 +38,7 @@ namespace Ampli.UI
         public static readonly Typeface DigitFace = new Typeface(Digits, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         public static readonly Typeface DigitBold = new Typeface(Digits, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
-        private const float Knee = 0.42f;   // parte del recorrido dedicada a 0-100 %
+        private const float Knee = 0.42f;   // share of the travel given to 0-100%
         private static readonly Dictionary<int, SolidColorBrush> levelBrushes = new Dictionary<int, SolidColorBrush>();
 
         private static Color Rgb(int v) { return Color.FromRgb((byte)(v >> 16), (byte)(v >> 8), (byte)v); }
@@ -51,7 +51,7 @@ namespace Ampli.UI
             return Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
         }
 
-        /// <summary>Volumen (1 = 100 %) a posición 0..1 del control.</summary>
+        /// <summary>Volume (1 = 100%) to control position 0..1.</summary>
         public static float ToPosition(float level, float max)
         {
             if (max <= 1f) return Math.Max(0f, Math.Min(1f, level));
@@ -82,17 +82,17 @@ namespace Ampli.UI
             return b;
         }
 
-        public static string Percent(float level) { return Math.Round(level * 100f).ToString(CultureInfo.CurrentCulture) + " %"; }
+        public static string Percent(float level) { return Math.Round(level * 100f).ToString(CultureInfo.CurrentCulture) + "%"; }
 
         public static string Decibels(float level)
         {
-            if (level <= 0.0005f) return "silencio";
+            if (level <= 0.0005f) return "silent";
             double db = 20 * Math.Log10(level);
             if (Math.Abs(db) < 0.05) return "0 dB";
             return (db > 0 ? "+" : "−") + Math.Abs(db).ToString("0.0", CultureInfo.CurrentCulture) + " dB";
         }
 
-        /// <summary>Pico lineal a posición 0..1 del medidor (de -48 a 0 dB).</summary>
+        /// <summary>Linear peak to meter position 0..1 (from -48 to 0 dB).</summary>
         public static float Meter(float peak)
         {
             if (peak <= 0.004f) return 0f;
@@ -104,7 +104,7 @@ namespace Ampli.UI
             return new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, size, brush, VisualTreeHelper.GetDpi(owner).PixelsPerDip);
         }
 
-        // ---- Iconos de los programas ----
+        // ---- App icons ----
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int PrivateExtractIconsW(string file, int index, int cx, int cy, IntPtr[] icons, int[] ids, int count, int flags);

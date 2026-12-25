@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 namespace Ampli.Audio
 {
-    /// <summary>Recuerda los refuerzos por encima del 100 % (lo demás ya lo guarda Windows).</summary>
+    /// <summary>Remembers boosts above 100% (Windows already keeps the rest).</summary>
     public sealed class Settings
     {
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -20,20 +20,23 @@ namespace Ampli.Audio
 
         public Settings()
         {
-            file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Ampli", "ajustes.txt");
+            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Ampli");
+            file = Path.Combine(folder, "settings.txt");
             try
             {
-                if (!File.Exists(file)) return;
-                foreach (string line in File.ReadAllLines(file, Encoding.UTF8))
+                // Version 1.0 stored the same data under Spanish names.
+                string source = File.Exists(file) ? file : Path.Combine(folder, "ajustes.txt");
+                if (!File.Exists(source)) return;
+                foreach (string line in File.ReadAllLines(source, Encoding.UTF8))
                 {
                     string[] p = line.Split('\t');
-                    if (p.Length == 2 && p[0] == "aviso") { trayNoticeShown = p[1] == "1"; continue; }
-                    if (p.Length == 2 && p[0] == "potente") { powerful = p[1] == "1"; continue; }
+                    if (p.Length == 2 && (p[0] == "notice" || p[0] == "aviso")) { trayNoticeShown = p[1] == "1"; continue; }
+                    if (p.Length == 2 && (p[0] == "loud" || p[0] == "potente")) { powerful = p[1] == "1"; continue; }
                     float v;
                     if (p.Length != 3 || !float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out v)) continue;
                     if (float.IsNaN(v) || v <= 1f || v > AudioService.MaxLevel) continue;
-                    if (p[0] == "programa") apps[p[1]] = v;
-                    else if (p[0] == "salida") devices[p[1]] = v;
+                    if (p[0] == "app" || p[0] == "programa") apps[p[1]] = v;
+                    else if (p[0] == "output" || p[0] == "salida") devices[p[1]] = v;
                 }
             }
             catch { }
@@ -82,10 +85,10 @@ namespace Ampli.Audio
                 if (due == DateTime.MaxValue) return;
                 due = DateTime.MaxValue;
                 StringBuilder sb = new StringBuilder();
-                sb.Append("aviso\t").Append(trayNoticeShown ? "1" : "0").AppendLine();
-                sb.Append("potente\t").Append(powerful ? "1" : "0").AppendLine();
-                foreach (KeyValuePair<string, float> p in devices) Line(sb, "salida", p);
-                foreach (KeyValuePair<string, float> p in apps) Line(sb, "programa", p);
+                sb.Append("notice\t").Append(trayNoticeShown ? "1" : "0").AppendLine();
+                sb.Append("loud\t").Append(powerful ? "1" : "0").AppendLine();
+                foreach (KeyValuePair<string, float> p in devices) Line(sb, "output", p);
+                foreach (KeyValuePair<string, float> p in apps) Line(sb, "app", p);
                 try
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(file));
@@ -100,7 +103,7 @@ namespace Ampli.Audio
             sb.Append(kind).Append('\t').Append(p.Key).Append('\t').Append(p.Value.ToString("0.###", CultureInfo.InvariantCulture)).AppendLine();
         }
 
-        // ---- Arranque con Windows (solo si el usuario lo activa) ----
+        // ---- Start with Windows (only if the user turns it on) ----
 
         public static bool StartsWithWindows
         {
@@ -115,7 +118,7 @@ namespace Ampli.Audio
                 {
                     using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey))
                     {
-                        if (value) k.SetValue("Ampli", "\"" + System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName + "\" --bandeja");
+                        if (value) k.SetValue("Ampli", "\"" + System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName + "\" --tray");
                         else k.DeleteValue("Ampli", false);
                     }
                 }

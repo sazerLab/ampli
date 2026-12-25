@@ -1,40 +1,40 @@
 # Ampli
 
-Amplificador y mezclador de volumen para Windows. Sube el volumen por encima del 100 %, hasta el 500 %, y controla por separado cada salida de audio y cada programa.
+Volume booster and mixer for Windows. It takes the volume above 100%, up to 500%, and controls each audio output and each app separately.
 
-## Qué hace
+## What it does
 
-- **Volumen principal de 0 a 500 %**, con un dial y botones rápidos.
-- **Un control por programa**, también de 0 a 500 %, con silencio y medidor de nivel.
-- **Un control por salida** (auriculares, altavoces, monitor…) y botón para elegir cuál se usa.
-- **Limitador**: frena los picos para que lo amplificado no se rompa.
-- **Modo Potente** (apagado de serie): comprime el sonido para que suene más fuerte. A cambio queda más plano y con algo de distorsión.
-- Se queda junto al reloj al cerrar la ventana, y devuelve a cada programa su volumen original al salir.
+- **Main volume from 0 to 500%**, with a dial and quick buttons.
+- **One fader per app**, also from 0 to 500%, with mute and a level meter.
+- **One slider per output** (headphones, speakers, monitor...) and a button to choose which one to use.
+- **Limiter**: holds peaks back so that boosted audio doesn't break up.
+- **Loud mode** (off by default): compresses the sound to make it louder. In return it sounds flatter and slightly distorted.
+- It stays next to the clock when you close the window, and gives each app its original volume back when you quit.
 
-## Cuánto sube de verdad
+## How much louder it really gets
 
-El audio digital tiene un tope. La música comercial ya viene cerca de él, así que a partir del 200-300 % apenas gana volumen. En vídeos, llamadas o juegos que se oyen flojos sí se aprovecha hasta el 500 %.
+Digital audio has a hard ceiling. Commercial music is already close to it, so it gains very little beyond 200-300%. Quiet videos, calls or games do benefit all the way up to 500%.
 
-Cuidado con los oídos y los altavoces: sube poco a poco.
+Mind your ears and speakers: turn it up gradually.
 
-## Requisitos
+## Requirements
 
-Windows 10 versión 2004 o posterior, o Windows 11, de 64 bits. No hay que instalar nada más.
+64-bit Windows 10 version 2004 or later, or Windows 11. Nothing else to install.
 
-El programa no está firmado, así que Windows puede avisar al abrirlo. Si tienes activado el Control inteligente de aplicaciones (Smart App Control), lo bloqueará.
+The program is not signed, so Windows may show a warning when you open it. If Smart App Control is on, it will block it.
 
-## Compilar
+## Building
 
-Usa el compilador de C# que ya trae Windows:
+It uses the C# compiler that ships with Windows:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\compilar.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Genera `Ampli.exe` en esta misma carpeta. Si Ampli está abierto desde ahí, ciérralo antes con `.\Ampli.exe --salir`.
+This creates `Ampli.exe` in the same folder. If Ampli is running from there, close it first with `.\Ampli.exe --quit`.
 
-## Cómo funciona
+## How it works
 
-Ampli captura el sonido de cada programa amplificado con la captura por proceso de Windows (WASAPI *process loopback*), baja el original hasta hacerlo casi inaudible y reproduce la copia amplificada por la misma salida, pasando por el limitador. Un segundo proceso vigila por si Ampli se cerrara de golpe, para devolver los volúmenes a su sitio.
+Ampli records each boosted app with the Windows per-process capture (WASAPI process loopback), turns the original down until it is almost inaudible, and plays the boosted copy on the same output through the limiter. A second process keeps watch and restores the volumes if Ampli ever closes unexpectedly.
 
-Los ajustes se guardan en `%APPDATA%\Ampli\ajustes.txt`.
+Settings are stored in `%APPDATA%\Ampli\settings.txt`.

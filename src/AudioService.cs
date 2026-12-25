@@ -8,14 +8,14 @@ using Ampli.Interop;
 
 namespace Ampli.Audio
 {
-    // ---- Fotografía del estado que consume la interfaz (solo lectura) ----
+    // ---- State snapshot read by the UI (read-only) ----
 
     public sealed class DeviceState
     {
         public string Id, Name, Detail;
         public int Kind;
         public bool IsDefault, Mute;
-        public float Level;     // 0..5  (1 = 100 %)
+        public float Level;     // 0..5  (1 = 100%)
         public float Peak;
         public float Reduction = 1f;
     }
@@ -37,13 +37,13 @@ namespace Ampli.Audio
     }
 
     /// <summary>
-    /// Gestiona salidas, programas y motores de amplificación en un único hilo propio.
-    /// La interfaz le deja peticiones y lee <see cref="Current"/>.
+    /// Manages outputs, apps and boost engines on a single thread of its own.
+    /// The UI queues requests and reads <see cref="Current"/>.
     /// </summary>
     public sealed class AudioService
     {
         public const float MaxLevel = 5f;
-        private const float MaxTotalBoost = 10f;                // tope al combinar salida x programa
+        private const float MaxTotalBoost = 10f;                // cap when output and app boosts combine
         internal static Guid EventContext = new Guid("6B1F2A51-0D1C-4B7E-9C0B-5A7A4D50A3E1");
 
         private sealed class Session
@@ -56,8 +56,8 @@ namespace Ampli.Audio
             public string InstanceId;
             public int Pid;
             public AppEntry App;
-            public float[] Original;                            // volumen de canales sin atenuar
-            public float Factor = 1f;                           // atenuación aplicada
+            public float[] Original;                            // channel volumes before attenuation
+            public float Factor = 1f;                           // attenuation applied
             public float LastMaster;
             public bool Active;
         }
@@ -146,14 +146,14 @@ namespace Ampli.Audio
         {
             settings = s;
             thread = new Thread(Run);
-            thread.Name = "Ampli servicio";
+            thread.Name = "Ampli service";
             thread.IsBackground = true;
             thread.SetApartmentState(ApartmentState.MTA);
         }
 
         public Snapshot Current { get { return current; } }
 
-        /// <summary>Modo Potente: afecta a todo lo que esté por encima del 100 %.</summary>
+        /// <summary>Loud mode: affects everything above 100%.</summary>
         public bool Powerful
         {
             get { return settings.Powerful; }
@@ -162,7 +162,7 @@ namespace Ampli.Audio
 
         public void Start() { thread.Start(); }
 
-        /// <summary>Para todo y devuelve a cada programa su volumen original.</summary>
+        /// <summary>Stops everything and gives each app its original volume back.</summary>
         public void Stop()
         {
             if (stopping) return;
@@ -171,7 +171,7 @@ namespace Ampli.Audio
             if (thread.IsAlive) thread.Join(4000);
         }
 
-        // ---- Peticiones desde la interfaz ----
+        // ---- Requests from the UI ----
 
         public void SetDeviceLevel(string id, float level)
         {
@@ -217,12 +217,12 @@ namespace Ampli.Audio
                 int hr = policy.SetDefaultEndpoint(id, ERole.Console);
                 if (hr >= 0) policy.SetDefaultEndpoint(id, ERole.Multimedia);
                 Core.Release(policy);
-                if (hr < 0) lastError = "Windows no ha permitido cambiar la salida predeterminada.";
+                if (hr < 0) lastError = "Windows did not allow the default output to be changed.";
                 devicesDirty = true;
             });
         }
 
-        /// <summary>Vuelve a poner al 100 % todo lo que estuviera amplificado.</summary>
+        /// <summary>Puts everything that was boosted back to 100%.</summary>
         public void ResetBoosts()
         {
             Post(delegate
@@ -235,7 +235,7 @@ namespace Ampli.Audio
         private void Post(Action action) { commands.Enqueue(action); wake.Set(); }
         private long Now { get { return clock.ElapsedMilliseconds; } }
 
-        // ---- Hilo del servicio ----
+        // ---- Service thread ----
 
         private void Run()
         {
@@ -260,7 +260,7 @@ namespace Ampli.Audio
                     }
                     catch (Exception ex)
                     {
-                        // Un dispositivo que desaparece a mitad de una llamada no debe tumbar el servicio.
+                        // A device that disappears in the middle of a call must not bring the service down.
                         lastError = ex.Message;
                         devicesDirty = true;
                         Thread.Sleep(250);
@@ -270,7 +270,7 @@ namespace Ampli.Audio
             catch (Exception ex)
             {
                 Snapshot s = new Snapshot();
-                s.Error = "No se puede acceder al audio de Windows: " + ex.Message;
+                s.Error = "Cannot access Windows audio: " + ex.Message;
                 current = s;
             }
             finally { Shutdown(); }
@@ -343,7 +343,7 @@ namespace Ampli.Audio
             s.LastMaster = value;
         }
 
-        // ---- Salidas ----
+        // ---- Outputs ----
 
         private void RefreshDevices()
         {
@@ -356,7 +356,7 @@ namespace Ampli.Audio
             }
 
             IMMDeviceCollection list;
-            Core.Check(enumerator.EnumAudioEndpoints(EDataFlow.Render, Core.DeviceStateActive, out list), "Enumerar salidas");
+            Core.Check(enumerator.EnumAudioEndpoints(EDataFlow.Render, Core.DeviceStateActive, out list), "Enumerate outputs");
             int count;
             list.GetCount(out count);
             List<DeviceEntry> updated = new List<DeviceEntry>();
@@ -403,19 +403,19 @@ namespace Ampli.Audio
                 if (d.Name == null) d.Name = Core.ReadString(store, Core.KeyFriendlyName);
                 Core.Release(store);
             }
-            if (d.Name == null) d.Name = "Salida de audio";
+            if (d.Name == null) d.Name = "Audio output";
             if (d.Detail == null) d.Detail = "";
 
             d.Volume.GetMasterVolumeLevelScalar(out d.LastScalar);
             d.Volume.GetMute(out d.Mute);
-            // El refuerzo guardado solo se recupera si la salida sigue a tope, como se dejó.
+            // The saved boost is only restored if the output is still at full volume, as it was left.
             if (d.LastScalar > 0.99f) d.Boost = Clamp(settings.GetDevice(id), 1f, MaxLevel);
             d.Watcher = new SessionWatcher(this);
             d.Manager.RegisterSessionNotification(d.Watcher);
             return d;
         }
 
-        // ---- Programas ----
+        // ---- Apps ----
 
         private void RefreshSessions()
         {
@@ -468,7 +468,7 @@ namespace Ampli.Audio
             s.Volume.GetMasterVolume(out s.LastMaster);
 
             string path = system ? null : Processes.PathOf(pid);
-            string key = system ? "sistema" : (path != null ? path.ToLowerInvariant() : "pid" + pid);
+            string key = system ? "system" : (path != null ? path.ToLowerInvariant() : "pid" + pid);
             AppEntry app;
             if (!apps.TryGetValue(key, out app))
             {
@@ -476,7 +476,7 @@ namespace Ampli.Audio
                 app.Key = key;
                 app.Path = path;
                 app.IsSystem = system;
-                app.Name = system ? "Sonidos del sistema" : Processes.NameOf(pid, path);
+                app.Name = system ? "System sounds" : Processes.NameOf(pid, path);
                 app.Order = nextOrder++;
                 app.Level = s.LastMaster;
                 float saved = settings.GetApp(key);
@@ -486,7 +486,7 @@ namespace Ampli.Audio
             }
             else if (app.Sessions.Count > 0)
             {
-                // El programa ya tiene fader (p. ej. acaba de cambiar de salida): manda lo que marca el fader.
+                // The app already has a fader (e.g. it just switched outputs): the fader wins.
                 Guid c = EventContext;
                 SetMaster(s, Math.Min(1f, app.Level));
                 s.Volume.SetMute(app.Mute, ref c);
@@ -505,7 +505,7 @@ namespace Ampli.Audio
             if (s.Channels.GetAllVolumes(n, v) != 0) { s.Channels = null; return; }
             if (LooksAttenuated(v))
             {
-                // Quedó atenuado por un cierre brusco anterior: se cura solo.
+                // Left attenuated by an earlier crash: fix it.
                 for (int i = 0; i < n; i++) v[i] = 1f;
                 Guid c = EventContext;
                 s.Channels.SetAllVolumes(n, v, ref c);
@@ -526,7 +526,7 @@ namespace Ampli.Audio
 
         private void RemoveSession(Session s)
         {
-            // Restaurar y soltar la sesión caducada hace que Windows guarde el volumen bueno para la próxima vez.
+            // Restoring and releasing the expired session makes Windows save the right volume for next time.
             try { SetFactor(s, 1f); } catch { }
             sessions.Remove(s);
             s.App.Sessions.Remove(s);
@@ -550,7 +550,7 @@ namespace Ampli.Audio
             s.Factor = factor;
         }
 
-        // ---- Cambios hechos desde fuera (teclado, mezclador de Windows, el propio programa) ----
+        // ---- Changes made elsewhere (keyboard, Windows mixer, the app itself) ----
 
         private void PollVolumes()
         {
@@ -562,8 +562,8 @@ namespace Ampli.Audio
                 if (Math.Abs(v - d.LastScalar) <= 0.004f) continue;
                 float drop = d.LastScalar - v;
                 d.LastScalar = v;
-                if (Now - d.OwnChange < 700 || d.Boost <= 1f) continue;    // eco de nuestro propio cambio
-                // Con refuerzo activo, "bajar volumen" del teclado baja primero el refuerzo, poco a poco.
+                if (Now - d.OwnChange < 700 || d.Boost <= 1f) continue;    // echo of our own change
+                // While boosted, the volume-down key lowers the boost first, little by little.
                 if (drop > 0f && drop <= 0.12f) ApplyDevice(d, Math.Max(1f, d.Boost - Math.Max(0.1f, drop * 5f)));
                 else { d.Boost = 1f; settings.SetDevice(d.Id, 1f); }
             }
@@ -602,7 +602,7 @@ namespace Ampli.Audio
             if (expired) sessionsDirty = true;
         }
 
-        // ---- Motores de amplificación ----
+        // ---- Boost engines ----
 
         private static float BoostOf(Session s)
         {
@@ -623,7 +623,7 @@ namespace Ampli.Audio
 
             if (wanted.Count > 0 && Now - parentsAt > 1000) { parents = Processes.Parents(); parentsAt = Now; descendantCache.Clear(); }
 
-            // La captura de un proceso incluye a sus hijos: si padre e hijo se amplifican, basta el motor del padre.
+            // Capturing a process includes its children: if parent and child are both boosted, the parent's engine is enough.
             List<int> roots = new List<int>();
             foreach (int pid in wanted.Keys)
             {
@@ -676,7 +676,7 @@ namespace Ampli.Audio
                     bool overlapped = false;
                     foreach (EngineEntry o in engines) if (o != e && o.ClosingSince < 0 && Descends(e.Root, o.Root)) overlapped = true;
                     if (gone || overlapped) { Drop(e); continue; }
-                    // Se espera un poco antes de apagarlo, para no dar cortes mientras se arrastra el control.
+                    // Wait a little before shutting it down, to avoid dropouts while the control is being dragged.
                     foreach (Session s in new List<Session>(e.Bundle.Keys)) e.Bundle[s] = 1f;
                     e.Boost = 1f;
                     if (e.IdleSince < 0) e.IdleSince = Now;
@@ -736,18 +736,18 @@ namespace Ampli.Audio
             engines.Remove(e);
             Failure f;
             if (!failures.TryGetValue(e.Root, out f)) { f = new Failure(); failures[e.Root] = f; }
-            // Si llevaba rato funcionando (p. ej. se desconectó la salida) no cuenta como programa imposible.
+            // If it had been running for a while (e.g. the output was unplugged), don't write the app off as impossible.
             if (e.ReadyAt >= 0 && Now - e.ReadyAt > 5000) f.Count = 0;
             f.Count++;
             f.NextTry = Now + 1200;
             if (f.Count >= 3)
                 foreach (Session s in sessions)
-                    if (s.Pid == e.Root) s.App.Note = "Windows no deja amplificar este programa (" + e.Engine.Error + ")";
+                    if (s.Pid == e.Root) s.App.Note = "Windows does not allow this app to be boosted (" + e.Engine.Error + ")";
             devicesDirty = true;
         }
 
         /// <summary>
-        /// Proceso vigilante: si Ampli muere de golpe, devuelve el volumen a los programas que estuvieran atenuados.
+        /// Guardian process: if Ampli dies suddenly, it restores the volume of any app left attenuated.
         /// </summary>
         private void StartGuardian()
         {
@@ -755,7 +755,7 @@ namespace Ampli.Audio
             guardianStarted = true;
             try
             {
-                ProcessStartInfo info = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "--vigilante " + ownPid);
+                ProcessStartInfo info = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "--guardian " + ownPid);
                 info.UseShellExecute = false;
                 info.CreateNoWindow = true;
                 using (Process p = Process.Start(info)) { }
@@ -767,7 +767,7 @@ namespace Ampli.Audio
         {
             try { using (Process p = Process.GetProcessById(parentPid)) p.WaitForExit(); } catch { }
             Thread.Sleep(300);
-            // Si ya hay otro Ampli en marcha, él mismo se ocupa de curar las sesiones.
+            // If another Ampli is already running, it takes care of fixing the sessions.
             Mutex other;
             if (Mutex.TryOpenExisting(Program.MutexName, out other)) { other.Dispose(); return; }
 
@@ -806,16 +806,16 @@ namespace Ampli.Audio
             }
         }
 
-        /// <summary>Resumen de los motores en marcha, para diagnóstico.</summary>
+        /// <summary>Summary of the running engines, for diagnostics.</summary>
         internal string DebugInfo()
         {
-            string s = engines.Count + " motores";
+            string s = engines.Count + " engines";
             foreach (EngineEntry e in engines.ToArray())
-                s += " [pid " + e.Root + ", x" + e.Boost + ", cortes " + e.Engine.Underruns + ", recortes " + e.Engine.Trims + ", guardia " + e.Engine.Guards + ", cola " + e.Engine.QueuedMs + " ms, peor espera " + e.Engine.TakeWorstWait().ToString("F0") + " ms]";
+                s += " [pid " + e.Root + ", x" + e.Boost + ", underruns " + e.Engine.Underruns + ", trims " + e.Engine.Trims + ", guards " + e.Engine.Guards + ", queue " + e.Engine.QueuedMs + " ms, worst wait " + e.Engine.TakeWorstWait().ToString("F0") + " ms]";
             return s;
         }
 
-        // ---- Fotografía para la interfaz ----
+        // ---- Snapshot for the UI ----
 
         private void Publish()
         {

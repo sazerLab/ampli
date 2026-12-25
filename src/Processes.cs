@@ -7,7 +7,7 @@ using System.Text;
 
 namespace Ampli.Audio
 {
-    /// <summary>Datos de los procesos: ruta, nombre visible y parentesco.</summary>
+    /// <summary>Process details: path, display name and parentage.</summary>
     internal static class Processes
     {
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -57,7 +57,7 @@ namespace Ampli.Audio
                 return Path.GetFileNameWithoutExtension(path);
             }
             try { using (Process p = Process.GetProcessById(pid)) return p.ProcessName; }
-            catch { return "Programa " + pid; }
+            catch { return "App " + pid; }
         }
 
         private static long CreationTime(int pid)
@@ -87,8 +87,8 @@ namespace Ampli.Audio
         }
 
         /// <summary>
-        /// Indica si un proceso desciende de otro. Compara las fechas de creación porque Windows
-        /// reutiliza los números de proceso y el "padre" anotado puede ser otro programa distinto.
+        /// Tells whether a process descends from another. It compares creation times because Windows
+        /// reuses process ids and the recorded "parent" may be a different program altogether.
         /// </summary>
         public static bool IsDescendant(Dictionary<int, int> parents, int pid, int ancestor)
         {
